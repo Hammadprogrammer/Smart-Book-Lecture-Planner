@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Book Lecture Planner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    body { background: #0f172a; }
+
+    .gradient-text {
+      background: linear-gradient(135deg, #60a5fa, #a78bfa, #f472b6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .glass {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+    }
+
+    .glass-hover:hover {
+      background: rgba(255, 255, 255, 0.07);
+      border-color: rgba(99, 179, 237, 0.4);
+      transform: translateY(-2px);
+      transition: all 0.25s ease;
+    }
+
+    .upload-zone {
+      border: 2px dashed rgba(99, 179, 237, 0.35);
+      transition: all 0.3s ease;
+    }
+    .upload-zone.drag-over {
+      border-color: #60a5fa;
+      background: rgba(96, 165, 250, 0.06);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      transition: all 0.25s ease;
+    }
+    .btn-primary:hover { opacity: 0.88; transform: translateY(-1px); box-shadow: 0 8px 25px rgba(99,102,241,0.35); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .btn-download {
+      background: linear-gradient(135deg, #10b981, #059669);
+      transition: all 0.25s ease;
+    }
+    .btn-download:hover { opacity: 0.88; transform: translateY(-1px); }
+
+    .btn-view {
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      transition: all 0.25s ease;
+    }
+    .btn-view:hover { opacity: 0.88; transform: translateY(-1px); }
+
+    .progress-bar-inner {
+      background: linear-gradient(90deg, #3b82f6, #8b5cf6, #ec4899);
+      transition: width 0.6s ease;
+    }
+
+    .spinner {
+      border: 3px solid rgba(255,255,255,0.15);
+      border-top-color: #60a5fa;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .lecture-modal { animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+
+    .day-card { transition: all 0.25s ease; }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #1e293b; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+
+    .stat-chip {
+      background: rgba(99, 179, 237, 0.1);
+      border: 1px solid rgba(99, 179, 237, 0.2);
+    }
+
+    .btn-complete {
+      background: linear-gradient(135deg, #10b981, #059669);
+      transition: all 0.25s ease;
+    }
+    .btn-complete:hover { opacity: 0.88; transform: translateY(-1px); }
+    .btn-complete.done { background: linear-gradient(135deg, #475569, #334155); cursor: default; }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+      border-radius: 3px;
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: #60a5fa;
+      cursor: pointer;
+      border: 2px solid #0f172a;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-white">
+
+  <!-- Background glow blobs -->
+  <div class="fixed inset-0 overflow-hidden pointer-events-none">
+    <div class="absolute -top-40 -left-40 w-96 h-96 rounded-full opacity-20" style="background: radial-gradient(circle, #3b82f6, transparent 70%);"></div>
+    <div class="absolute top-1/2 -right-40 w-96 h-96 rounded-full opacity-15" style="background: radial-gradient(circle, #8b5cf6, transparent 70%);"></div>
+    <div class="absolute -bottom-40 left-1/3 w-96 h-96 rounded-full opacity-10" style="background: radial-gradient(circle, #ec4899, transparent 70%);"></div>
+  </div>
+
+  <!-- Header -->
+  <header class="relative z-10 border-b border-white/[0.06]" style="background: rgba(15,23,42,0.85); backdrop-filter: blur(16px);">
+    <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background: linear-gradient(135deg, #3b82f6, #8b5cf6);">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-bold text-base leading-tight">Smart Book Lecture Planner</h1>
+          <p class="text-xs text-slate-400">AI-Powered Study Scheduler</p>
+        </div>
+      </div>
+      <div class="hidden sm:flex items-center gap-2 text-xs text-slate-400">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        Ready
+      </div>
+    </div>
+  </header>
+
+  <main class="relative z-10 max-w-6xl mx-auto px-6 py-10">
+
+    <!-- Hero -->
+    <div class="text-center mb-12">
+      <h2 class="text-4xl sm:text-5xl font-extrabold mb-4 gradient-text leading-tight">
+        Plan Your Reading,<br/>Conquer Any Book
+      </h2>
+      <p class="text-slate-400 text-lg max-w-xl mx-auto">
+        Upload any book — PDF, Word, or Text — set your target days, and get a personalized daily lecture plan instantly.
+      </p>
+    </div>
+
+    <!-- Upload Card -->
+    <div id="uploadSection" class="glass rounded-2xl p-8 mb-8 max-w-2xl mx-auto">
+      <h3 class="text-lg font-semibold mb-6 flex items-center gap-2">
+        <span class="w-6 h-6 rounded-lg bg-blue-500/20 flex items-center justify-center text-blue-400 text-xs font-bold">1</span>
+        Upload Your Book
+      </h3>
+
+      <!-- Drop Zone -->
+      <div id="dropZone" class="upload-zone rounded-xl p-8 text-center cursor-pointer mb-6 relative">
+        <input type="file" id="fileInput" accept=".pdf,.docx,.txt" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+        <div id="dropContent">
+          <div class="w-14 h-14 rounded-2xl mx-auto mb-4 flex items-center justify-center" style="background: linear-gradient(135deg, rgba(59,130,246,0.2), rgba(139,92,246,0.2));">
+            <svg class="w-7 h-7 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+            </svg>
+          </div>
+          <p class="text-slate-300 font-medium mb-1">Drop your book here</p>
+          <p class="text-slate-500 text-sm">PDF, DOCX, or TXT &nbsp;•&nbsp; Max 50 MB</p>
+        </div>
+        <div id="fileSelected" class="hidden">
+          <div class="w-14 h-14 rounded-2xl mx-auto mb-3 flex items-center justify-center bg-emerald-500/20">
+            <svg class="w-7 h-7 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          </div>
+          <p id="fileName" class="text-emerald-400 font-semibold mb-1"></p>
+          <p id="fileSize" class="text-slate-500 text-sm"></p>
+        </div>
+      </div>
+
+      <!-- Days Slider -->
+      <div class="mb-6">
+        <div class="flex items-center justify-between mb-3">
+          <label class="text-sm font-medium text-slate-300 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-purple-500/20 flex items-center justify-center text-purple-400 text-xs font-bold">2</span>
+            Study Duration
+          </label>
+          <div class="flex items-center gap-2">
+            <input type="number" id="daysInput" value="7" min="1" max="365"
+              class="w-16 text-center bg-slate-800 border border-blue-500/40 text-blue-300 font-bold rounded-lg px-2 py-1 text-sm outline-none focus:border-blue-400"
+              oninput="syncFromInput()"
+            />
+            <span class="text-slate-400 text-sm">Days</span>
+          </div>
+        </div>
+        <input type="range" id="daysSlider" min="1" max="365" value="7" class="w-full" />
+        <div class="flex justify-between text-xs text-slate-500 mt-1">
+          <span>1 day</span>
+          <span>365 days</span>
+        </div>
+        <div class="flex gap-2 mt-3 flex-wrap">
+          <button onclick="setDays(5)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">5 Days</button>
+          <button onclick="setDays(7)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">7 Days</button>
+          <button onclick="setDays(10)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">10 Days</button>
+          <button onclick="setDays(15)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">15 Days</button>
+          <button onclick="setDays(30)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">30 Days</button>
+        </div>
+      </div>
+
+      <!-- Submit -->
+      <button id="analyzeBtn" onclick="analyzeBook()" class="btn-primary w-full py-4 rounded-xl font-semibold text-base flex items-center justify-center gap-2 disabled:opacity-40" disabled>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+        </svg>
+        Generate Lecture Plan
+      </button>
+
+      <!-- Error -->
+      <div id="errorBox" class="hidden mt-4 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-sm"></div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loadingSection" class="hidden text-center py-16">
+      <div class="spinner w-14 h-14 mx-auto mb-5"></div>
+      <p class="text-slate-300 font-medium text-lg">Analyzing your book...</p>
+      <p id="loadingStatus" class="text-slate-500 text-sm mt-1">Reading file...</p>
+      <div class="w-64 h-1.5 bg-slate-800 rounded-full mx-auto mt-6 overflow-hidden">
+        <div id="loadingBar" class="progress-bar-inner h-full rounded-full" style="width: 0%"></div>
+      </div>
+      <p class="text-slate-600 text-xs mt-4">Large PDFs may take 30–60 seconds. Please wait...</p>
+    </div>
+
+    <!-- Results -->
+    <div id="resultsSection" class="hidden">
+
+      <!-- Summary Stats -->
+      <div id="summaryStats" class="glass rounded-2xl p-6 mb-8">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+          <div>
+            <h3 class="text-xl font-bold" id="bookNameDisplay"></h3>
+            <p class="text-slate-400 text-sm mt-1">Your personalized lecture schedule is ready</p>
+          </div>
+          <button onclick="resetApp()" class="text-sm text-slate-400 hover:text-white border border-white/10 hover:border-white/30 px-4 py-2 rounded-lg transition-all flex items-center gap-2 self-start">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+            Upload New Book
+          </button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div class="glass rounded-xl p-4 text-center">
+            <p class="text-2xl font-bold text-blue-400" id="statDays">—</p>
+            <p class="text-xs text-slate-400 mt-1">Total Days</p>
+          </div>
+          <div class="glass rounded-xl p-4 text-center">
+            <p class="text-2xl font-bold text-purple-400" id="statWords">—</p>
+            <p class="text-xs text-slate-400 mt-1">Total Words</p>
+          </div>
+          <div class="glass rounded-xl p-4 text-center">
+            <p class="text-2xl font-bold text-pink-400" id="statAvgWords">—</p>
+            <p class="text-xs text-slate-400 mt-1">Avg Words/Day</p>
+          </div>
+          <div class="glass rounded-xl p-4 text-center">
+            <p class="text-2xl font-bold text-emerald-400" id="statTotalTime">—</p>
+            <p class="text-xs text-slate-400 mt-1">Total Reading (hrs)</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Overview -->
+      <div class="glass rounded-2xl p-6 mb-8">
+        <h4 class="font-semibold mb-4 text-slate-300">Reading Progress</h4>
+        <div class="h-3 bg-slate-800 rounded-full overflow-hidden">
+          <div id="overallProgress" class="progress-bar-inner h-full rounded-full" style="width: 0%"></div>
+        </div>
+        <div class="flex justify-between text-xs text-slate-500 mt-2">
+          <span>Day 1</span>
+          <span id="progressLabel">0% Complete</span>
+          <span id="lastDay">Day —</span>
+        </div>
+      </div>
+
+      <!-- Lecture Cards Grid -->
+      <h4 class="font-semibold text-lg mb-4 text-slate-300">Daily Lecture Plan</h4>
+      <div id="lectureGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-12"></div>
+    </div>
+  </main>
+
+  <!-- Lecture Modal -->
+  <div id="lectureModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" style="background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);">
+    <div class="lecture-modal glass rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col" style="border-color: rgba(99,179,237,0.25);">
+      <div class="flex items-center justify-between p-6 border-b border-white/[0.08]">
+        <div>
+          <h3 id="modalTitle" class="text-lg font-bold gradient-text">Day X Lecture</h3>
+          <p id="modalMeta" class="text-xs text-slate-400 mt-1"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="modalDownloadBtn" class="btn-download px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            Download PDF
+          </button>
+          <button onclick="closeModal()" class="w-9 h-9 flex items-center justify-center rounded-lg border border-white/10 hover:border-white/30 text-slate-400 hover:text-white transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="modalContent" class="flex-1 overflow-y-auto p-6 text-slate-300 text-sm leading-relaxed whitespace-pre-wrap"></div>
+      <div class="p-4 border-t border-white/[0.06] flex justify-between items-center">
+        <p id="modalCompleteHint" class="text-xs text-slate-500">Click "Mark Complete" after finishing this lecture</p>
+        <button id="modalCompleteBtn" onclick="markCurrentComplete()" class="btn-complete px-5 py-2 rounded-lg text-sm font-semibold flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+          Mark Complete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentSessionId = null;
+    let currentStats = [];
+    let selectedFile = null;
+    let completedDays = new Set();
+    let currentModalDay = null;
+
+    const fileInput = document.getElementById('fileInput');
+    const dropZone = document.getElementById('dropZone');
+    const daysSlider = document.getElementById('daysSlider');
+    const daysInput = document.getElementById('daysInput');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+
+    daysSlider.addEventListener('input', () => {
+      daysInput.value = daysSlider.value;
+    });
+
+    function syncFromInput() {
+      let val = parseInt(daysInput.value);
+      if (isNaN(val)) return;
+      val = Math.max(1, Math.min(365, val));
+      daysSlider.value = val;
+    }
+
+    function setDays(n) {
+      daysSlider.value = n;
+      daysInput.value = n;
+    }
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files[0]) handleFileSelect(e.target.files[0]);
+    });
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('drag-over');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file) handleFileSelect(file);
+    });
+
+    function handleFileSelect(file) {
+      const allowed = ['.pdf', '.docx', '.txt'];
+      const ext = '.' + file.name.split('.').pop().toLowerCase();
+      if (!allowed.includes(ext)) {
+        showError('Unsupported file type. Please use PDF, DOCX, or TXT.');
+        return;
+      }
+      selectedFile = file;
+      document.getElementById('dropContent').classList.add('hidden');
+      document.getElementById('fileSelected').classList.remove('hidden');
+      document.getElementById('fileName').textContent = file.name;
+      document.getElementById('fileSize').textContent = formatBytes(file.size);
+      analyzeBtn.disabled = false;
+      hideError();
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / 1048576).toFixed(1) + ' MB';
+    }
+
+    async function analyzeBook() {
+      if (!selectedFile) return;
+      hideError();
+
+      document.getElementById('uploadSection').classList.add('hidden');
+      document.getElementById('loadingSection').classList.remove('hidden');
+
+      const statusEl = document.getElementById('loadingStatus');
+      const statusMsgs = [
+        'Reading file...',
+        'Extracting text from pages...',
+        'Extracting images...',
+        'Splitting into lectures...',
+        'Almost done...',
+      ];
+      let statusIdx = 0;
+      statusEl.textContent = statusMsgs[0];
+      const statusTimer = setInterval(() => {
+        statusIdx = Math.min(statusIdx + 1, statusMsgs.length - 1);
+        statusEl.textContent = statusMsgs[statusIdx];
+      }, 5000);
+
+      animateLoadingBar();
+
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      const daysVal = Math.max(1, Math.min(365, parseInt(daysInput.value) || parseInt(daysSlider.value)));
+      formData.append('days', daysVal);
+
+      try {
+        const res = await fetch('/upload', { method: 'POST', body: formData });
+        clearInterval(statusTimer);
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.detail || 'Upload failed.');
+        }
+
+        currentSessionId = data.session_id;
+        currentStats = data.stats;
+        completedDays = new Set();
+        renderResults(data);
+
+      } catch (err) {
+        clearInterval(statusTimer);
+        document.getElementById('loadingSection').classList.add('hidden');
+        document.getElementById('uploadSection').classList.remove('hidden');
+        showError(err.message);
+      }
+    }
+
+    function animateLoadingBar() {
+      const bar = document.getElementById('loadingBar');
+      bar.style.width = '0%';
+      let w = 0;
+      const iv = setInterval(() => {
+        // Fast early, slows near 95 — never actually reaches 100 without response
+        const step = w < 40 ? Math.random() * 5 + 2
+                   : w < 70 ? Math.random() * 2 + 0.5
+                   : w < 90 ? Math.random() * 0.5 + 0.1
+                   : 0.05;
+        w = Math.min(w + step, 95);
+        bar.style.width = w + '%';
+      }, 300);
+    }
+
+    function renderResults(data) {
+      document.getElementById('loadingSection').classList.add('hidden');
+      document.getElementById('resultsSection').classList.remove('hidden');
+
+      document.getElementById('bookNameDisplay').textContent = '📖 ' + data.book_name;
+      document.getElementById('statDays').textContent = data.days;
+      document.getElementById('statWords').textContent = data.total_words.toLocaleString();
+      document.getElementById('statAvgWords').textContent = Math.round(data.total_words / data.days).toLocaleString();
+      const totalMinutes = data.stats.reduce((s, x) => s + x.reading_minutes, 0);
+      document.getElementById('statTotalTime').textContent = (totalMinutes / 60).toFixed(1);
+      document.getElementById('lastDay').textContent = 'Day ' + data.days;
+      updateProgress();
+
+      const grid = document.getElementById('lectureGrid');
+      grid.innerHTML = '';
+
+      const colors = [
+        'from-blue-500/20 to-indigo-500/20 border-blue-500/25',
+        'from-purple-500/20 to-pink-500/20 border-purple-500/25',
+        'from-emerald-500/20 to-teal-500/20 border-emerald-500/25',
+        'from-orange-500/20 to-amber-500/20 border-orange-500/25',
+        'from-cyan-500/20 to-blue-500/20 border-cyan-500/25',
+        'from-rose-500/20 to-pink-500/20 border-rose-500/25',
+      ];
+
+      data.stats.forEach((stat, i) => {
+        const color = colors[i % colors.length];
+        const card = document.createElement('div');
+        card.id = `card-${stat.day}`;
+        card.className = `day-card glass-hover glass bg-gradient-to-br ${color} rounded-2xl p-5 border`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between mb-3">
+            <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center font-bold text-sm">${stat.day}</div>
+            <span id="badge-${stat.day}" class="text-xs px-2 py-1 rounded-full ${completedDays.has(stat.day) ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-slate-700/50 text-slate-400 border border-white/10'}">
+              ${completedDays.has(stat.day) ? '✓ Done' : 'Pending'}
+            </span>
+          </div>
+          <h4 class="font-semibold mb-0.5">Day ${stat.day}</h4>
+          <p class="text-xs text-blue-300 font-medium mb-2 truncate" title="${(stat.title||'').replace(/\[IMAGE:[^\]]+\]/g,'').trim()}">${(stat.title||'').replace(/\[IMAGE:[^\]]+\]/g,'').trim() || 'Lecture ' + stat.day}</p>
+          <p class="text-xs text-slate-400 mb-3 line-clamp-2">${(stat.preview||'').replace(/\[IMAGE:[^\]]+\]/g,'').trim()}</p>
+          <div class="flex gap-3 text-xs text-slate-400 mb-4">
+            <span class="flex items-center gap-1">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"/></svg>
+              ${(stat.topic_count || 1)} topic${(stat.topic_count || 1) > 1 ? 's' : ''}
+            </span>
+            <span class="flex items-center gap-1">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              ~${stat.reading_minutes} min
+            </span>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="viewLecture(${stat.day})" class="btn-view flex-1 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              Read
+            </button>
+            <button onclick="downloadLecture(${stat.day})" class="btn-download flex-1 py-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              PDF
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    async function viewLecture(day) {
+      try {
+        const res = await fetch(`/lecture/${currentSessionId}/${day}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail);
+
+        currentModalDay = day;
+        const rawTitle = data.stats.title || `Day ${day}`;
+        const title = rawTitle.replace(/\[IMAGE:[^\]]+\]/g, '').trim() || `Day ${day}`;
+        document.getElementById('modalTitle').textContent = `Day ${day}: ${title} — ${data.book_name}`;
+        document.getElementById('modalMeta').textContent = `${data.stats.word_count.toLocaleString()} words · ~${data.stats.reading_minutes} min read · ${data.stats.topic_count || 1} topic(s)`;
+
+        // Render formatted content with inline images
+        const contentEl = document.getElementById('modalContent');
+        contentEl.innerHTML = '';
+        const rawContent = data.content || 'No content for this day.';
+        const sid = data.session_id;
+        const imgMarkerRe = /\[IMAGE:([^\]]+)\]/;
+        let figCount = 0;
+
+        function renderContent(raw, container) {
+          const parts = raw.split(imgMarkerRe);
+          // Detect page-render mode: only image markers, no text
+          const hasText = parts.filter((s, i) => i % 2 === 0 && s.trim()).length > 0;
+          const pageRenderMode = !hasText;
+
+          for (let i = 0; i < parts.length; i++) {
+            if (i % 2 === 0) {
+              const text = parts[i];
+              if (!text.trim()) continue;
+              text.split(/\n\n+/).forEach(para => {
+                para = para.trim();
+                if (!para) return;
+                const p = document.createElement('p');
+                p.className = 'text-slate-200 text-sm leading-relaxed mb-3 whitespace-pre-wrap';
+                p.textContent = para;
+                container.appendChild(p);
+              });
+            } else {
+              const fname = parts[i].trim();
+              if (!fname || !sid) continue;
+              figCount++;
+              const wrapper = document.createElement('div');
+              const img = document.createElement('img');
+              img.src = `/images/${sid}/${fname}`;
+              img.onerror = () => { wrapper.style.display = 'none'; };
+
+              if (pageRenderMode) {
+                // Full-page render: show like a PDF reader, full width, no caption
+                wrapper.className = 'mb-2';
+                img.className = 'w-full block border border-white/5 rounded';
+                img.style.maxWidth = '100%';
+              } else {
+                // Inline figure: centered with caption
+                wrapper.className = 'my-4 text-center';
+                img.alt = `Figure ${figCount}`;
+                img.className = 'max-w-full rounded-lg border border-white/10 object-contain mx-auto';
+                img.style.maxHeight = '420px';
+                const caption = document.createElement('p');
+                caption.className = 'text-xs text-slate-500 mt-1';
+                caption.textContent = `Figure ${figCount}`;
+                wrapper.appendChild(img);
+                wrapper.appendChild(caption);
+                container.appendChild(wrapper);
+                continue;
+              }
+              wrapper.appendChild(img);
+              container.appendChild(wrapper);
+            }
+          }
+        }
+
+        renderContent(rawContent, contentEl);
+
+        document.getElementById('modalDownloadBtn').onclick = () => downloadLecture(day);
+
+        const completeBtn = document.getElementById('modalCompleteBtn');
+        const hint = document.getElementById('modalCompleteHint');
+        if (completedDays.has(day)) {
+          completeBtn.classList.add('done');
+          completeBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg> Completed';
+          hint.textContent = 'You have already completed this lecture.';
+        } else {
+          completeBtn.classList.remove('done');
+          completeBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg> Mark Complete';
+          hint.textContent = 'Click "Mark Complete" after finishing this lecture';
+        }
+
+        document.getElementById('lectureModal').classList.remove('hidden');
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
+    }
+
+    function markCurrentComplete() {
+      const day = currentModalDay;
+      if (!day) return;
+      completedDays.add(day);
+      updateDayBadge(day);
+      updateProgress();
+      const completeBtn = document.getElementById('modalCompleteBtn');
+      completeBtn.classList.add('done');
+      completeBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg> Completed';
+      document.getElementById('modalCompleteHint').textContent = 'You have already completed this lecture.';
+    }
+
+    async function downloadLecture(day) {
+      if (!currentSessionId) return;
+      try {
+        const res = await fetch(`/download/${currentSessionId}/${day}`);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          alert('Download failed: ' + (err.detail || res.statusText));
+          return;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const bookSlug = (currentStats[0] ? currentStats[0].title || 'Book' : 'Book').replace(/\s+/g, '_').substring(0, 20);
+        a.href = url;
+        a.download = `${bookSlug}_Day_${day}_Lecture.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        alert('Download error: ' + err.message);
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('lectureModal').classList.add('hidden');
+    }
+
+    document.getElementById('lectureModal').addEventListener('click', (e) => {
+      if (e.target === document.getElementById('lectureModal')) closeModal();
+    });
+
+    function updateDayBadge(day) {
+      const badge = document.getElementById(`badge-${day}`);
+      if (badge) {
+        badge.textContent = '✓ Done';
+        badge.className = 'text-xs px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+      }
+    }
+
+    function updateProgress() {
+      const total = currentStats.length;
+      if (!total) return;
+      const pct = Math.round((completedDays.size / total) * 100);
+      document.getElementById('overallProgress').style.width = pct + '%';
+      document.getElementById('progressLabel').textContent = pct + '% Complete';
+    }
+
+    function resetApp() {
+      currentSessionId = null;
+      currentStats = [];
+      selectedFile = null;
+      completedDays = new Set();
+      fileInput.value = '';
+      document.getElementById('dropContent').classList.remove('hidden');
+      document.getElementById('fileSelected').classList.add('hidden');
+      analyzeBtn.disabled = true;
+      document.getElementById('resultsSection').classList.add('hidden');
+      document.getElementById('uploadSection').classList.remove('hidden');
+      document.getElementById('loadingBar').style.width = '0%';
+      hideError();
+    }
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.textContent = '⚠ ' + msg;
+      box.classList.remove('hidden');
+    }
+
+    function hideError() {
+      document.getElementById('errorBox').classList.add('hidden');
+    }
+
+    function escHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/\n/g, '<br/>');
+    }
+  </script>
+</body>
+</html>
