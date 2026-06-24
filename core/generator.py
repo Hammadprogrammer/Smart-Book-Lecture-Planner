@@ -78,7 +78,13 @@ def generate_lecture_pdf(day: int, lecture_text: str, book_name: str = "Book",
     pdf.add_page()
     pdf.set_margins(15, 15, 15)
 
-    pdf.chapter_title(f"Day {day} — {book_name}")
+    # Detect early whether we are in page-render mode (PDF image pages)
+    _segments_check = IMAGE_MARKER_RE_GEN.split(lecture_text)
+    _text_check = [s.strip() for _i, s in enumerate(_segments_check) if _i % 2 == 0 and s.strip()]
+    _page_render_early = len(_text_check) == 0 and lecture_text.strip()
+
+    if not _page_render_early:
+        pdf.chapter_title(f"Day {day} — {book_name}")
 
     if not lecture_text.strip():
         pdf.set_font("Helvetica", "I", 11)
@@ -96,6 +102,7 @@ def generate_lecture_pdf(day: int, lecture_text: str, book_name: str = "Book",
     page_render_mode = len(text_segments) == 0
 
     img_counter = [0]
+    first_page_render = [True]
 
     for i, seg in enumerate(segments):
         if i % 2 == 0:
@@ -119,7 +126,10 @@ def generate_lecture_pdf(day: int, lecture_text: str, book_name: str = "Book",
                     try:
                         if page_render_mode:
                             # Full page render — fill entire page, no caption
-                            pdf.add_page()
+                            if first_page_render[0]:
+                                first_page_render[0] = False
+                            else:
+                                pdf.add_page()
                             pdf.image(str(img_path), x=0, y=0, w=210, h=297)
                         else:
                             img_counter[0] += 1
