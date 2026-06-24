@@ -190,24 +190,24 @@
             Study Duration
           </label>
           <div class="flex items-center gap-2">
-            <input type="number" id="daysInput" value="7" min="1" max="365"
+            <input type="number" id="daysInput" value="1" min="1" max="365"
               class="w-16 text-center bg-slate-800 border border-blue-500/40 text-blue-300 font-bold rounded-lg px-2 py-1 text-sm outline-none focus:border-blue-400"
               oninput="syncFromInput()"
             />
             <span class="text-slate-400 text-sm">Days</span>
           </div>
         </div>
-        <input type="range" id="daysSlider" min="1" max="365" value="7" class="w-full" />
+        <input type="range" id="daysSlider" min="1" max="365" value="1" class="w-full" />
         <div class="flex justify-between text-xs text-slate-500 mt-1">
           <span>1 day</span>
           <span>365 days</span>
         </div>
         <div class="flex gap-2 mt-3 flex-wrap">
+          <button onclick="setDays(1)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">1 Day</button>
+          <button onclick="setDays(2)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">2 Days</button>
+          <button onclick="setDays(3)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">3 Days</button>
+          <button onclick="setDays(4)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">4 Days</button>
           <button onclick="setDays(5)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">5 Days</button>
-          <button onclick="setDays(7)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">7 Days</button>
-          <button onclick="setDays(10)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">10 Days</button>
-          <button onclick="setDays(15)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">15 Days</button>
-          <button onclick="setDays(30)" class="quick-day-btn px-3 py-1 rounded-lg text-xs border border-white/10 text-slate-400 hover:border-blue-400 hover:text-blue-400 transition-all">30 Days</button>
         </div>
       </div>
 
@@ -528,9 +528,7 @@
         if (!res.ok) throw new Error(data.detail);
 
         currentModalDay = day;
-        const rawTitle = data.stats.title || `Day ${day}`;
-        const title = rawTitle.replace(/\[IMAGE:[^\]]+\]/g, '').trim() || `Day ${day}`;
-        document.getElementById('modalTitle').textContent = `Day ${day}: ${title} — ${data.book_name}`;
+        document.getElementById('modalTitle').textContent = `Day ${day} — ${data.book_name}`;
         document.getElementById('modalMeta').textContent = `${data.stats.word_count.toLocaleString()} words · ~${data.stats.reading_minutes} min read · ${data.stats.topic_count || 1} topic(s)`;
 
         // Render formatted content with inline images

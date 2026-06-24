@@ -80,6 +80,7 @@ async def upload_book(
 
             total_pages = len(page_image_paths)
             # Distribute pages evenly across days
+            days = min(days, total_pages)
             base = total_pages // days
             extra = total_pages % days
             day_pages: List[List[str]] = []
@@ -100,7 +101,7 @@ async def upload_book(
             for i, pages in enumerate(day_pages, start=1):
                 stats.append({
                     "day": i,
-                    "title": f"Pages {day_pages[i-1][0].split('_')[-1].replace('.png','')}-{day_pages[i-1][-1].split('_')[-1].replace('.png','')}",
+                    "title": f"Pages {Path(pages[0]).stem.split('_')[-1]}-{Path(pages[-1]).stem.split('_')[-1]}",
                     "word_count": 0,
                     "topic_count": len(pages),
                     "reading_minutes": max(1, len(pages) * 2),
